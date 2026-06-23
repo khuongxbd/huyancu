@@ -1,0 +1,191 @@
+<div th:fragment="profile" class="container-fluid px-3">
+    <div class="d-flex align-items-center justify-content-between mb-4 pb-2 border-bottom">
+        <div>
+            <h4 class="fw-black text-slate-800 m-0 tracking-tight">
+                <i class="fa-solid fa-user-gear text-admin-blue me-2"></i>Trung Tâm Tài Khoản
+            </h4>
+            <small class="text-slate-400 font-monospace fs-7">Quản lý cấu hình tối cao và bảo mật hệ thống Master</small>
+        </div>
+        <span class="badge bg-admin-blue-light text-admin-blue px-3 py-2 rounded-pill fw-bold">
+            <i class="fa-solid fa-crown me-1 text-warning"></i> Quản Trị Viên Tối Cao
+        </span>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-4 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 text-center p-4 bg-white mb-4 position-relative overflow-hidden">
+                <div class="profile-cover-banner"></div>
+                <div class="position-relative z-1 pt-3">
+                    <div class="avatar-wrapper mx-auto mb-3 position-relative">
+                        <div class="avatar-initial rounded-circle bg-admin-blue text-white fw-black shadow-admin-blue-sm"
+                             th:text="${admin.fullName != null && !admin.fullName.isEmpty() ? #strings.substring(admin.fullName,0,1).toUpperCase() : 'A'}">A</div>
+                        <span class="position-absolute bottom-0 end-0 p-2 bg-success border border-3 border-white rounded-circle ripple-status" title="Hệ thống hoạt động"></span>
+                    </div>
+                    <h5 class="fw-bold text-slate-800 mb-1" th:text="${admin.fullName}">Admin Name</h5>
+                    <p class="text-slate-400 font-monospace small mb-3">@<span th:text="${admin.username}">admin</span></p>
+                    <span class="badge bg-light text-dark border px-3 py-1.5 rounded-pill small fw-semibold">
+                        <i class="fa-solid fa-shield-halved text-primary me-1"></i> Root Account
+                    </span>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4 p-4 bg-white">
+                <h6 class="fw-bold text-slate-700 mb-3 d-flex align-items-center gap-2">
+                    <i class="fa-solid fa-chart-line text-admin-blue"></i> Tình hình kinh doanh tháng này
+                </h6>
+                <div class="row g-3">
+                    <div class="col-6">
+                        <div class="p-3 bg-light rounded-3 text-center h-100">
+                            <small class="text-slate-400 d-block mb-1 text-uppercase fw-bold font-monospace" style="font-size: 0.65rem;">Tổng Đơn Hàng</small>
+                            <span class="fs-4 fw-black text-slate-800 font-monospace" th:text="${defaultOrderCount}">0</span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-3 bg-admin-blue-light rounded-3 text-center h-100">
+                            <small class="text-admin-blue text-opacity-75 d-block mb-1 text-uppercase fw-bold font-monospace" style="font-size: 0.65rem;">Doanh Thu</small>
+                            <span class="fs-5 fw-black text-admin-blue font-monospace"
+                                  th:text="${defaultRevenue != null ? #numbers.formatDecimal(defaultRevenue, 0, 'COMMA', 0, 'POINT') + ' đ' : '0 đ'}">0 đ</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-8 col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+                <div class="card-header bg-transparent border-bottom p-0">
+                    <ul class="nav nav-tabs profile-tabs px-4 border-0" id="profileTab" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active fw-bold py-3" id="info-tab" data-bs-toggle="tab" data-bs-target="#info-pane" type="button" role="tab">
+                                <i class="fa-regular fa-user me-2"></i>Thông Tin Cấu Hình
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link fw-bold py-3" id="security-tab" data-bs-toggle="tab" data-bs-target="#security-pane" type="button" role="tab">
+                                <i class="fa-solid fa-shield-halved me-2"></i>Bảo Mật & Mật Mã
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="card-body p-4">
+                    <div class="tab-content" id="profileTabContent">
+
+                        <div class="tab-pane fade show active" id="info-pane" role="tabpanel" aria-labelledby="info-tab">
+                            <form th:action="@{/admin/profile/update}" method="post">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-slate-500 uppercase tracking-wider">Mã số gốc căn định</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-light border-0 text-slate-400 font-monospace">ID</span>
+                                            <input type="text" class="form-control bg-light border-0 text-slate-500 font-monospace fw-bold" th:value="${admin.id}" disabled>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-slate-500 uppercase tracking-wider">Tài khoản hệ thống</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text bg-light border-0 text-slate-400"><i class="fa-solid fa-at"></i></span>
+                                            <input type="text" class="form-control bg-light border-0 text-slate-600 fw-semibold" th:value="${admin.username}" disabled>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label small fw-bold text-slate-700 uppercase tracking-wider">Tên quản trị hiển thị</label>
+                                        <input type="text" name="fullName" class="form-control border-2 px-3 py-2.5 rounded-3 fs-6" th:value="${admin.fullName}" required>
+                                    </div>
+                                </div>
+                                <div class="mt-4 pt-2 border-top d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-admin-blue px-4 py-2.5 fw-bold rounded-3 text-white shadow-admin-blue">
+                                        <i class="fa-regular fa-floppy-disk me-2"></i> Lưu cấu hình tài khoản
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="tab-pane fade" id="security-pane" role="tabpanel" aria-labelledby="security-tab">
+                            <form th:action="@{/admin/profile/change-password}" method="post">
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <label class="form-label small fw-bold text-slate-700 uppercase tracking-wider">Mật khẩu hiện tại</label>
+                                        <input type="password" name="oldPassword" class="form-control border-2 px-3 py-2.5 rounded-3" required placeholder="••••••••">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-slate-700 uppercase tracking-wider">Mật khẩu tối cao mới</label>
+                                        <input type="password" name="newPassword" class="form-control border-2 px-3 py-2.5 rounded-3" required placeholder="Tối thiểu 6 ký tự">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-slate-700 uppercase tracking-wider">Xác nhận mật khẩu mới</label>
+                                        <input type="password" name="confirmPassword" class="form-control border-2 px-3 py-2.5 rounded-3" required placeholder="Nhập lại mật khẩu mới">
+                                    </div>
+                                </div>
+                                <div class="mt-4 pt-2 border-top d-flex justify-content-end">
+                                    <button type="submit" class="btn btn-dark px-4 py-2.5 fw-bold rounded-3">
+                                        <i class="fa-solid fa-key me-2"></i> Chốt mật khẩu mới
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .fw-black { font-weight: 900 !important; }
+        .text-slate-800 { color: #1e293b !important; }
+        .text-slate-700 { color: #334155 !important; }
+        .text-slate-500 { color: #64748b !important; }
+        .text-slate-400 { color: #94a3b8 !important; }
+
+        /* Định nghĩa biến màu Admin Blue đồng bộ với hệ thống của bạn */
+        :root {
+            --admin-blue: #2563eb;
+        }
+        .text-admin-blue { color: var(--admin-blue) !important; }
+        .bg-admin-blue { background-color: var(--admin-blue) !important; }
+        .bg-admin-blue-light { background-color: #eff6ff !important; }
+        .shadow-admin-blue { box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.4) !important; }
+        .shadow-admin-blue-sm { box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25) !important; }
+
+        .btn-admin-blue { background-color: var(--admin-blue) !important; color: white !important; transition: all 0.2s ease; }
+        .btn-admin-blue:hover { background-color: #1d4ed8 !important; transform: translateY(-1px); }
+        .border-2 { border: 2px solid #f1f5f9 !important; }
+        .border-2:focus { border-color: var(--admin-blue) !important; box-shadow: none !important; }
+
+        /* Banner nền góc trên thẻ profile */
+        .profile-cover-banner {
+            position: absolute; top: 0; left: 0; right: 0; height: 85px;
+            background: linear-gradient(135deg, var(--admin-blue) 0%, #1d4ed8 100%);
+            opacity: 0.85; z-index: 0;
+        }
+
+        /* Khung Avatar tròn cao cấp bằng chữ cái đầu */
+        .avatar-wrapper { width: 90px; height: 90px; }
+        .avatar-initial {
+            width: 100%; height: 100%; font-size: 2.2rem;
+            display: flex; align-items: center; justify-content: center;
+            border: 4px solid #ffffff; position: relative; z-index: 1;
+        }
+
+        /* Hiệu ứng sóng nhấp nháy cho Trạng thái trực tuyến (Live Pulse) */
+        .ripple-status {
+            width: 18px; height: 18px; z-index: 2;
+            animation: pulse-status 2s infinite;
+        }
+        @keyframes pulse-status {
+            0% { box-shadow: 0 0 0 0 rgba(25, 135, 84, 0.4); }
+            70% { box-shadow: 0 0 0 6px rgba(25, 135, 84, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(25, 135, 84, 0); }
+        }
+
+        /* Tinh chỉnh Tab điều hướng */
+        .profile-tabs .nav-link {
+            color: #64748b; border: none !important;
+            border-bottom: 3px solid transparent !important; background: transparent !important;
+        }
+        .profile-tabs .nav-link.active {
+            color: var(--admin-blue) !important; border-bottom-color: var(--admin-blue) !important;
+        }
+    </style>
+</div>

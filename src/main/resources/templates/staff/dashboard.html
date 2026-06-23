@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Hệ thống Nghiệp vụ Nhân viên - Staff POS</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+
+    <link rel="stylesheet" th:href="@{/css/sdashboard.css}">
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+<body>
+
+<div class="sidebar d-flex flex-column p-4" style="width: 240px;">
+    <div class="py-3 text-center mb-4">
+        <h4 class="text-white fw-black m-0 tracking-wider">SHOPP <span class="text-indigo-light">STAFF</span></h4>
+        <small class="text-slate-500 uppercase tracking-wider font-monospace fs-7">Nghiệp vụ nội bộ</small>
+    </div>
+
+    <ul class="nav nav-pills flex-column mb-auto" id="staffTab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link w-100 text-start active" id="pos-tab" data-bs-toggle="tab" data-bs-target="#pos" type="button"><i class="fa-solid fa-cash-register"></i>Quầy POS</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link w-100 text-start shadow-none" id="notify-tab" data-bs-toggle="tab" data-bs-target="#notify" type="button">
+                <i class="fa-solid fa-bell"></i>Thông báo
+                <span th:if="${notifications != null and !notifications.isEmpty()}" class="badge bg-rose ms-auto font-monospace rounded-circle px-2" th:text="${notifications.size()}"></span>
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link w-100 text-start shadow-none" id="chat-tab" data-bs-toggle="tab" data-bs-target="#chat" type="button" onclick="loadChatMessages()"><i class="fa-solid fa-comments"></i>Trò Chuyện</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link w-100 text-start shadow-none" id="history-tab" data-bs-toggle="tab" data-bs-target="#history" type="button"><i class="fa-solid fa-chart-line"></i>Doanh Số</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link w-100 text-start shadow-none" id="profile-tab" data-bs-toggle="tab" data-bs-target="#profile" type="button"><i class="fa-solid fa-user-gear"></i>Tài Khoản</button>
+        </li>
+    </ul>
+
+    <hr class="text-slate-600">
+    <div class="d-flex align-items-center gap-2 mb-3 p-2 rounded-3">
+        <div class="avatar-circle-sm bg-indigo text-white fw-bold text-center rounded-circle" style="width:32px; height:32px; line-height:32px; font-size:0.85rem;" th:text="${#strings.substring(staff.fullName,0,1)}">N</div>
+        <div class="overflow-hidden"><strong class="text-white small d-block text-truncate" th:text="${staff.fullName}">Nhân viên</strong></div>
+    </div>
+    <a href="/logout" class="btn btn-sm btn-outline-danger w-100 rounded-3 py-2 fw-semibold"><i class="fa-solid fa-right-from-bracket me-2"></i>Đăng xuất</a>
+</div>
+
+<div class="main-content">
+    <div class="tab-content" id="staffTabContent">
+        <div class="tab-pane fade show active" id="pos" role="tabpanel" th:insert="~{staff/pos :: pos}"></div>
+        <div class="tab-pane fade" id="notify" role="tabpanel" th:insert="~{staff/notify :: notify}"></div>
+        <div class="tab-pane fade" id="chat" role="tabpanel" th:insert="~{staff/chat :: chat}"></div>
+        <div class="tab-pane fade" id="history" role="tabpanel" th:insert="~{staff/history :: history}"></div>
+        <div class="tab-pane fade" id="profile" role="tabpanel" th:insert="~{staff/profile :: profile}"></div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    const currentUsername = [[${staff.username}]];
+    let cart = [];
+
+    // --- ENGINE SOCKET REAL-TIME ---
+    const socketUrl = (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host + "/chat-socket";
+    const chatSocket = new WebSocket(socketUrl);
+
+    chatSocket.onmessage = function(event) {
+        const msg = JSON.parse(event.data);
+        if (msg.receiver === 'ALL' || msg.receiver === currentUsername || msg.sender === currentUsername) {
+            appendSingleMessage(msg);
+        }
+    };
+
+    function switchChannel(target, element) {
+        document.querySelectorAll('.channel-item').forEach(el => el.classList.remove('active'));
+        element.classList.add('active');
+        document.getElementById("chatTarget").value = target;
+        document.getElementById("activeChannelTitle").innerText = target === 'ALL' ? "📢 Kênh Chung Cửa Hàng" : "🔒 Cuộc trò chuyện: " + target;
+        loadChatMessages();
+    }
+
+    function appendSingleMessage(msg) {
+        const box = document.getElementById("chatBox");
+        if (!box) return;
+
+        const activeTarget = document.getElementById("chatTarget").value;
+        let isMatch = (activeTarget === 'ALL' && msg.receiver === 'ALL') ||
+            (activeTarget !== 'ALL' && msg.receiver !== 'ALL' && (msg.sender === activeTarget || msg.receiver === activeTarget));
+
+        if (!isMatch) return;
+
+        const isMe = msg.sender === currentUsername;
+        let alignClass = isMe ? 'me' : 'other';
+        let subText = isMe ? 'Bạn' : msg.sender;
+
+        let timeStr = "";
+        if (msg.timestamp) {
+            // Đề phòng Jackson cấu hình trả về kiểu Array [YYYY, MM, DD, HH, mm...] hoặc chuỗi String ISO
+            if (Array.isArray(msg.timestamp)) {
+                const [year, month, day, hour, minute] = msg.timestamp;
+                timeStr = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+            } else {
+                const d = new Date(msg.timestamp);
+                timeStr = isNaN(d.getTime()) ? "" : d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+            }
+        } else {
+            // Nếu tin nhắn real-time vừa bắn qua Socket chưa kịp đóng dấu DB, lấy giờ hiện tại của thiết bị
+            timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+
+        // Đổ dữ liệu ra cấu trúc HTML mới: Tách biệt Sender và Giờ nhắn sang 2 bên hoặc gom nhóm gọn gàng
+        box.innerHTML += `
+            <div class="bubble-wrapper ${alignClass} mb-3">
+                <div class="chat-meta d-flex align-items-center gap-2 mb-1 px-1">
+                    <small class="fw-bold text-slate-600" style="font-size:0.75rem;">${subText}</small>
+                    <small class="text-slate-400 font-monospace" style="font-size:0.65rem;">${timeStr}</small>
+                </div>
+                <div class="chat-bubble shadow-sm">${msg.content}</div>
+            </div>
+        `;
+        box.scrollTop = box.scrollHeight; // Tự động cuộn xuống tin nhắn mới nhất
+    }
+
+    function loadChatMessages() {
+        fetch('/staff/chat/messages')
+            .then(res => res.json())
+            .then(messages => {
+                const box = document.getElementById("chatBox");
+                if(!box) return;
+                box.innerHTML = "";
+                messages.forEach(msg => appendSingleMessage(msg));
+            });
+    }
+
+    function sendChatMessage() {
+        const target = document.getElementById("chatTarget").value;
+        const content = document.getElementById("chatContent").value.trim();
+        if (!content) return;
+
+        chatSocket.send(JSON.stringify({ sender: currentUsername, receiver: target, content: content }));
+        document.getElementById("chatContent").value = "";
+    }
+
+    // --- CÁC HÀM CƠ CHẾ POS GIỎ HÀNG ---
+    function addToCart(id, name, price, maxQty) {
+        if (maxQty <= 0) { alert("Sản phẩm đã cháy hàng!"); return; }
+        let exist = cart.find(i => i.id === id);
+        if (exist) {
+            if (exist.quantity >= maxQty) { alert("Vượt quá số lượng sẵn có!"); return; }
+            exist.quantity++;
+        } else {
+            cart.push({ id: id, name: name, price: price, quantity: 1, maxQty: maxQty });
+        }
+        renderCart();
+    }
+
+    function changeQty(id, qty) {
+        let item = cart.find(i => i.id === id);
+        if (!item) return;
+        let nQty = parseInt(qty);
+        if (nQty <= 0) { removeFromCart(id); return; }
+        if (nQty > item.maxQty) { alert("Hàng tồn kho không đủ!"); item.quantity = item.maxQty; }
+        else { item.quantity = nQty; }
+        renderCart();
+    }
+
+    function removeFromCart(id) {
+        cart = cart.filter(i => i.id !== id);
+        renderCart();
+    }
+
+    function renderCart() {
+        const tbody = document.getElementById("cartTableBody");
+        if (cart.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="text-center py-5"><div class="text-muted mb-2"><i class="fa-solid fa-basket-shopping fs-1 text-slate-300"></i></div><span class="text-slate-400 small">Chọn sản phẩm bên trái để lên đơn</span></td></tr>`;
+            document.getElementById("cartTotalPrice").innerText = "0 đ";
+            return;
+        }
+        let html = "", total = 0;
+        cart.forEach(item => {
+            let sub = item.price * item.quantity; total += sub;
+            html += `
+                <tr class="border-bottom-subtle">
+                    <td class="small fw-bold text-slate-700 text-truncate" style="max-width:120px;">${item.name}</td>
+                    <td><input type="number" class="form-control form-control-sm text-center border-light-dark font-monospace" style="width:60px; padding:2px;" value="${item.quantity}" min="1" max="${item.maxQty}" onchange="changeQty(${item.id}, this.value)"></td>
+                    <td class="small fw-bold text-slate-600">${sub.toLocaleString('vi-VN')} đ</td>
+                    <td><button class="btn btn-sm text-rose p-0 border-0" onclick="removeFromCart(${item.id})"><i class="fa-solid fa-trash-can"></i></button></td>
+                </tr>`;
+        });
+        tbody.innerHTML = html;
+        document.getElementById("cartTotalPrice").innerText = total.toLocaleString('vi-VN') + " đ";
+    }
+
+    function submitCheckoutForm() {
+        if (cart.length === 0) { alert("Giỏ hàng đang trống!"); return; }
+        let name = document.getElementById("customerName").value.trim() || "Khách Vãng Lai";
+        let params = new URLSearchParams();
+        params.append("customerName", name);
+        cart.forEach(i => { params.append("productIds", i.id); params.append("quantities", i.quantity); });
+
+        fetch('/staff/orders/save', { method: 'POST', body: params })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'SUCCESS') {
+                    // Tính tổng tiền giỏ hàng
+                    let total = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+                    document.getElementById("invoiceTotal").innerText = total.toLocaleString('vi-VN') + " đ";
+                    document.getElementById("invoiceCustomer").innerText = name;
+                    document.getElementById("invoiceItemCount").innerText = cart.length + " sản phẩm";
+
+                    // Link tải hóa đơn
+                    if (data.invoicePath) {
+                        // Lấy orderId từ path: .../invoices/HoaDon_123.txt
+                        let match = data.invoicePath.match(/HoaDon_(\d+)\.txt/);
+                        if (match) {
+                            let orderId = match[1];
+                            document.getElementById("invoiceDownloadLink").href = '/staff/orders/invoice/' + orderId;
+                            document.getElementById("invoiceDownloadLink").style.display = 'inline-flex';
+                        }
+                    } else {
+                        document.getElementById("invoiceDownloadLink").style.display = 'none';
+                    }
+
+                    cart = [];
+                    renderCart();
+                    new bootstrap.Modal(document.getElementById('invoiceModal')).show();
+                } else {
+                    alert("Lỗi: " + (data.message || "Không thể thanh toán"));
+                }
+            })
+            .catch(err => alert("Lỗi kết nối: " + err.message));
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab) {
+            const btn = document.getElementById(tab + "-tab");
+            if(btn) btn.click();
+        }
+    });
+</script>
+
+<!-- Modal Hóa Đơn Thanh Toán Thành Công -->
+<div class="modal fade" id="invoiceModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-body text-center p-5">
+                <div style="width:64px; height:64px; background:#ecfdf5; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; margin-bottom:16px;">
+                    <i class="fa-solid fa-check text-success fs-3"></i>
+                </div>
+                <h5 class="fw-bold mb-1">Thanh toán thành công!</h5>
+                <p class="text-muted small mb-3" id="invoiceItemCount">-</p>
+
+                <div class="bg-light rounded-3 p-3 mb-3 text-start">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-muted">Khách hàng:</span>
+                        <span class="fw-semibold" id="invoiceCustomer">-</span>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span class="text-muted">Tổng tiền:</span>
+                        <span class="fw-bold text-success" id="invoiceTotal">-</span>
+                    </div>
+                </div>
+
+                <a id="invoiceDownloadLink" href="#" class="btn btn-outline-primary btn-sm rounded-pill w-100 mb-2" style="display:none;">
+                    <i class="fa-solid fa-download me-1"></i>Tải hóa đơn
+                </a>
+                <button class="btn btn-dark btn-sm rounded-pill w-100" data-bs-dismiss="modal" onclick="location.reload()">
+                    <i class="fa-solid fa-cash-register me-1"></i>Tiếp tục bán hàng
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
